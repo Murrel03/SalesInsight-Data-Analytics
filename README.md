@@ -1,149 +1,134 @@
-# SalesInsight — E-commerce Sales Analytics
+# SalesInsight: E-commerce Sales Analytics
 
-An end-to-end data analyst project: a reproducible synthetic sales dataset,
-12 business questions answered in SQL, a pandas + SQLite analysis pipeline
-that exports report tables, and an interactive Streamlit dashboard.
+End-to-end sales analytics project: a reproducible synthetic dataset, 12 business questions answered in SQL, a pandas + SQLite pipeline that exports report tables, and an interactive Streamlit dashboard.
 
-Built to demonstrate the exact day-to-day workflow of a Data Analyst role:
-take raw transactional data, clean and structure it, answer business
-questions with SQL, summarise with Python, and present KPIs in a dashboard
-stakeholders can explore themselves.
+<!-- Add a screenshot or GIF of the dashboard here:
+![Dashboard](docs/dashboard.png)
+-->
+<!-- Once deployed: **[Live dashboard →](https://your-app.streamlit.app)** -->
 
-## Stack
+![Python](https://img.shields.io/badge/Python-3.10+-blue)
+![SQL](https://img.shields.io/badge/SQL-SQLite-lightgrey)
+![Streamlit](https://img.shields.io/badge/Streamlit-dashboard-red)
 
-- **Python** — data generation, pandas for loading/cleaning/analysis
-- **SQL (SQLite)** — 12 business queries in `analysis.sql`, including
-  `GROUP BY` aggregations and window functions (`LAG()` for growth)
-- **Streamlit** — interactive dashboard with filters and KPI cards
-- **CSV** — raw data and exported report tables
+## Highlights
+
+- **5,000 orders, 29 products, 6 categories, 5 regions** for calendar year 2024, fully reproducible (fixed seed)
+- **12 SQL queries** covering aggregations, window functions (`LAG()` for month-over-month growth), and cohort-style repeat-customer analysis
+- **Interactive dashboard** with KPI cards and region / category / date filters
+- **Exported report tables** in `outputs/` for use in Excel or BI tools
+
+## Key Findings
+
+| # | Finding | Evidence |
+|---|---------|----------|
+| 1 | **Electronics drives the business** | ₹10.42M of ₹24.25M total revenue (43%); highest AOV of any category (₹8,254). Smart Watch alone is ₹3.59M (~15%). |
+| 2 | **Strong Q4 seasonality** | October is the peak month at ₹2.80M (+53.8% MoM). July is the trough at ₹1.59M. Q4 contributes ₹7.92M, about 33% of annual revenue. |
+| 3 | **Retention matters more than acquisition** | 932 of 1,118 active customers (83%) ordered more than once and generated 96.5% of revenue. |
+| 4 | **Regional split** | North leads on revenue share (26.5%); South has the highest AOV (₹5,043). Central is the smallest region (8.9%). |
+
+> **Note:** The data is synthetic. Seasonality, regional price differences, and the repeat-buyer pool are built into `generate_data.py`, so these findings reflect the generator's assumptions. The project demonstrates the analytical workflow, not real market behavior.
+
+### Recommendations (what a business would do with this)
+
+- **Protect the Electronics line:** it is concentrated in a few products, so stock and promo planning for the top SKUs matters most.
+- **Plan inventory and campaigns ahead of October** to capture the festive spike.
+- **Invest in retention** (loyalty, re-engagement) since repeat buyers account for nearly all revenue.
+- **Investigate Central:** it trails every other region and is a candidate for targeted growth.
+
+## Business Questions Answered
+
+| # | Question | Technique |
+|---|----------|-----------|
+| 1 | Headline KPIs: revenue, orders, AOV | `SUM`, `COUNT`, `AVG` |
+| 2 | Monthly revenue trend | `GROUP BY strftime()` |
+| 3 | Month-over-month growth | `LAG()` window function |
+| 4 | Revenue and share by region | `GROUP BY`, share of total |
+| 5 | Revenue and AOV by category | `GROUP BY` |
+| 6 | Top 10 products by revenue | `ORDER BY`, `LIMIT` |
+| 7 | Top 10 products by units sold | Revenue leaders vs volume leaders |
+| 8 | Repeat vs one-time customers | Subquery / CTE |
+| 9 | Top 10 customers by lifetime spend | `GROUP BY`, `ORDER BY` |
+| 10 | Average order value by region | `AVG` |
+| 11 | Category performance within each region | Pivot-style aggregation |
+| 12 | Best sales day and quarterly summary | Date functions |
+
+## Tech Stack
+
+| Layer | Tools |
+|-------|-------|
+| Data generation | Python, pandas |
+| Analysis | SQL (SQLite), pandas, `sqlite3` |
+| Dashboard | Streamlit |
+| Output | CSV report tables |
+
+## Getting Started
+
+```bash
+git clone https://github.com/Murrel03/SalesInsight-Data-Analytics.git
+cd SalesInsight-Data-Analytics
+pip install -r requirements.txt
+
+python generate_data.py     # 1. generate sales_data.csv
+python analysis.py          # 2. run the analysis, write tables to outputs/
+streamlit run app.py        # 3. launch the dashboard
+```
+
+`analysis.sql` can also be run against any SQLite database with the CSV loaded as a table named `sales`:
+
+```bash
+sqlite3 sales.db ".mode csv" ".import --skip 1 sales_data.csv sales"
+sqlite3 sales.db < analysis.sql
+```
 
 ## Dataset
 
-`sales_data.csv` — 5,000 synthetic e-commerce orders for calendar year 2024,
-generated by `generate_data.py` with a fixed seed (42), so the file is fully
-reproducible. Columns:
+`sales_data.csv` has one row per order:
 
-| Column | Meaning |
-|---|---|
-| `order_id` | Unique order ID (ORD00001…) |
+| Column | Description |
+|--------|-------------|
+| `order_id` | Unique order ID (`ORD00001`…) |
 | `date` | Order date, 2024-01-01 to 2024-12-31 |
-| `region` | North / South / East / West / Central |
+| `region` | North, South, East, West, Central |
 | `category` | Electronics, Fashion, Home & Kitchen, Beauty, Sports, Books |
-| `product` | 29 products with realistic per-category price ranges |
+| `product` | One of 29 products with per-category price ranges |
 | `quantity` | Units in the order |
-| `unit_price` | Price per unit |
-| `revenue` | quantity × unit_price |
-| `customer_id` | One of 1,200 customers (repeat buyers included by design) |
+| `unit_price` | Price per unit (₹) |
+| `revenue` | `quantity × unit_price` |
+| `customer_id` | Drawn from a pool of 1,200 customers (1,118 placed at least one order) |
 
-The generator builds in realistic patterns: a festive-season (Oct–Dec)
-demand spike, a monsoon dip, regional price differences, and a pool of
-repeat customers — which is what makes the analysis findings meaningful
-rather than flat random noise.
+**Built-in patterns:** festive-season (Oct–Dec) demand spike, mid-year dip, regional price differences, and a repeat-customer pool.
 
-## Business questions it answers
+**Data quality checks:** no null values, dates fall within the expected range, and `revenue` equals `quantity × unit_price`.
 
-1. What are the headline KPIs — total revenue, orders, average order value, unique customers?
-2. How does revenue trend month by month, and what is the month-over-month growth?
-3. Which regions drive revenue, and what share does each contribute?
-4. Which categories earn the most, and which have the highest average order value?
-5. Which products are the top revenue earners vs the top volume sellers?
-6. How much revenue comes from repeat customers vs one-time buyers?
-7. Who are the top customers by lifetime spend?
-8. How does average order value differ by region?
-9. How does each category perform inside each region?
-10. Which quarter was strongest?
-
-## How to run
-
-```bash
-pip install -r requirements.txt
-
-# 1. Generate the dataset (creates sales_data.csv)
-python generate_data.py
-
-# 2. Run the analysis (prints a summary, writes report tables to outputs/)
-python analysis.py
-
-# 3. Launch the interactive dashboard
-streamlit run app.py
-```
-
-`analysis.sql` can also be run directly against any SQLite database that
-has the CSV loaded as a table named `sales`.
-
-## Example findings (from the actual generated data)
-
-1. **Electronics is the revenue engine.** It contributes ₹10,416,498 of the
-   ₹24,250,360 total revenue — about 43% — from 1,262 orders, with the
-   highest average order value of any category (₹8,254). A single product,
-   Smart Watch, accounts for ₹3,590,094 (~15% of all revenue).
-2. **Sales are strongly seasonal.** October 2024 was the best month at
-   ₹2,801,544 revenue, a **+53.8% month-over-month jump**, while July was
-   the weakest at ₹1,594,946 — peak month revenue is ~76% higher than the
-   trough, the classic festive-season pattern for Indian e-commerce.
-3. **Repeat customers drive the business.** 932 of the 1,118 customers
-   (83%) ordered more than once, and they generated ₹23,413,310 — **96.5%
-   of total revenue**. One-time buyers are only 3.5% of revenue, so
-   retention matters far more than acquisition for this store. Regionally,
-   North leads on revenue share (26.5%) while South has the highest
-   average order value (₹5,043).
-
-## Resume bullets (use after running the project yourself)
-
-- Built an end-to-end sales analytics project in Python and SQL: generated a 5,000-order e-commerce dataset, loaded it into SQLite, and answered 12 business questions (monthly trends, MoM growth with window functions, top products, repeat-customer analysis) using GROUP BY aggregations and LAG().
-- Developed a Streamlit dashboard with KPI cards (revenue, AOV, repeat-customer rate) and region/category filters, after identifying from the data that Electronics drives ~43% of revenue and repeat customers contribute ~96% of revenue.
-
-## Interview questions — with model answers
-
-**1. How did you calculate month-over-month growth in SQL?**
-I first aggregated revenue by month with `GROUP BY strftime('%Y-%m', date)`,
-then used the `LAG()` window function to bring the previous month's revenue
-onto each row. Growth is `(this month − last month) / last month × 100`.
-LAG is the right tool because it accesses another row of the result set
-without a self-join.
-
-**2. What is the difference between WHERE and HAVING?**
-WHERE filters individual rows before grouping; HAVING filters groups after
-`GROUP BY` aggregation. If I want only orders above ₹5,000, that's WHERE.
-If I want only categories whose total revenue exceeds ₹20 lakh, that's
-`HAVING SUM(revenue) > 2000000` — the condition is on an aggregate.
-
-**3. How did you clean and prepare the data in pandas?**
-I loaded the CSV with `parse_dates` so the date column is a real datetime,
-checked for nulls per column with `isna().sum()` (there were none after
-generation), verified the date range, and derived a `month` column for
-grouping. Then I loaded the frame into SQLite so the exact same data could
-be queried in SQL — the point was to show both tools on one dataset rather
-than doing everything in one place.
-
-**4. How do you define your KPIs, and why those?**
-Total revenue is `SUM(revenue)`; average order value is total revenue
-divided by number of orders — here ₹24,250,360 / 5,000 ≈ ₹4,850; repeat
-customer rate is the share of customers with more than one order (83%).
-I chose these because they separate three different business levers: scale
-(revenue/orders), basket size (AOV), and retention (repeat rate) — a change
-in revenue can then be explained instead of just reported.
-
-**5. How did you design the dashboard so a non-technical stakeholder can use it?**
-KPIs go at the top as five metric cards because that's the first question
-("how are we doing?"), the trend chart comes next ("is it getting better?"),
-and breakdowns and the top-products table below for detail. Filters for
-region, category and date range sit in the sidebar and every chart and
-table responds to them, so a stakeholder can answer their own follow-up
-questions — e.g., Electronics in the South only — without asking for a new
-report.
-
-## Project structure
+## Project Structure
 
 ```
-salesinsight-data/
-├── generate_data.py   # seeded synthetic dataset generator
-├── sales_data.csv     # generated data (5,000 orders, 2024)
-├── analysis.sql       # 12 business queries (SQLite-compatible)
-├── analysis.py        # pandas + sqlite3 pipeline, exports outputs/
-├── app.py             # Streamlit dashboard
+SalesInsight-Data-Analytics/
+├── generate_data.py    # seeded synthetic dataset generator
+├── sales_data.csv      # generated data (5,000 orders, 2024)
+├── analysis.sql        # 12 business queries (SQLite-compatible)
+├── analysis.py         # pandas + sqlite3 pipeline, exports outputs/
+├── app.py              # Streamlit dashboard
 ├── requirements.txt
-└── outputs/           # exported report tables (monthly revenue, MoM
-                       # growth, region/category breakdowns, top
-                       # products/customers, repeat customers, AOV)
+└── outputs/            # exported report tables
+    ├── monthly_revenue.csv
+    ├── mom_growth.csv
+    ├── revenue_by_region.csv
+    ├── revenue_by_category.csv
+    ├── aov_by_region.csv
+    ├── top_products.csv
+    ├── top_customers.csv
+    └── repeat_customers.csv
 ```
+
+## Possible Extensions
+
+- Customer segmentation (RFM) and cohort retention curves
+- Forecasting monthly revenue (e.g. Prophet or ARIMA)
+- Swap the CSV for PostgreSQL or a cloud warehouse
+- Automated tests for the analysis pipeline
+
+## Author
+
+**Murrel** · [GitHub](https://github.com/Murrel03)
